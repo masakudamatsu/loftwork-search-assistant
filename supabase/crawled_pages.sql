@@ -16,3 +16,7 @@ alter table crawled_pages enable row level security;
 -- Fresh projects don't always inherit default privileges for service_role;
 -- grant explicitly so the API can read/write this table.
 grant select, insert, update, delete on public.crawled_pages to service_role;
+
+-- The bigserial id column needs its backing sequence usable directly,
+-- since USAGE/SELECT on a table doesn't cover the sequence behind it.
+grant usage, select on sequence public.crawled_pages_id_seq to service_role;
