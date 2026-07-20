@@ -1,8 +1,7 @@
 import { describe, test, expect, vi, beforeEach, afterEach } from "vitest";
-import { GET } from "@/app/api/ingest/route";
+import { GET, LOFTWORK_ENTRY_URLS } from "@/app/api/ingest/route";
 import { NextRequest } from "next/server";
 import { crawlWebsite } from "@/lib/crawler";
-import { nngroupSiteConfig } from "@/lib/sites/nngroup";
 
 // Mock dependencies
 vi.mock("@/lib/crawler", () => ({
@@ -58,7 +57,7 @@ describe("Ingest API (GET)", () => {
     expect(res.status).toBe(401);
   });
 
-  test("should trigger crawling with nngroupSiteConfig when authorized", async () => {
+  test("should trigger a full-domain, multi-language Loftwork crawl when authorized", async () => {
     process.env.CRON_SECRET = "secret123";
     process.env.CRAWL_LIMIT = "100";
 
@@ -73,16 +72,15 @@ describe("Ingest API (GET)", () => {
     const res = await GET(req);
     expect(res.status).toBe(200);
 
+    // Seeded with all three language entry points, no per-site content-type
+    // filtering (undefined targetSubdirectory), query params stripped, and
+    // no siteOptions (no publication-date hook exists yet for Loftwork).
     expect(crawlWebsite).toHaveBeenCalledWith(
-      nngroupSiteConfig.entryUrl,
+      LOFTWORK_ENTRY_URLS,
       100,
       expect.any(Function),
-      nngroupSiteConfig.isArticleUrl,
-      nngroupSiteConfig.removeQueryParams,
-      {
-        extractPublicationDate: nngroupSiteConfig.extractPublicationDate,
-        linkScope: nngroupSiteConfig.linkScope,
-      },
+      undefined,
+      true,
     );
   });
 });

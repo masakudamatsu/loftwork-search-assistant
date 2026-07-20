@@ -3,10 +3,18 @@ import { crawlWebsite } from "@/lib/crawler";
 import { ingestData } from "@/lib/ingestion";
 import { generateEmbedding } from "@/lib/ai";
 import { supabase } from "@/lib/supabase";
-import { nngroupSiteConfig } from "@/lib/sites/nngroup";
 
 // Allow the crawler to run for up to 60 seconds (max for Vercel Hobby)
 export const maxDuration = 60;
+
+// `/` is excluded: it auto-redirects based on visitor language, so it isn't
+// a stable crawl seed. All three seeds are crawled in a single crawlWebsite
+// call so they share one browser instance and one CRAWL_LIMIT budget.
+export const LOFTWORK_ENTRY_URLS = [
+  "https://loftwork.com/jp/",
+  "https://loftwork.com/en/",
+  "https://loftwork.com/tc/",
+];
 
 export async function GET(request: NextRequest) {
   const authHeader = request.headers.get("authorization");
@@ -21,7 +29,7 @@ export async function GET(request: NextRequest) {
 
     // Start crawling with the ingestion callback
     const visited = await crawlWebsite(
-      nngroupSiteConfig.entryUrl,
+      LOFTWORK_ENTRY_URLS,
       limit,
       async (page) => {
         // Skip ingestion if content is null (which indicates it was outside the target subdirectory)
@@ -31,12 +39,8 @@ export async function GET(request: NextRequest) {
         console.log(`Ingesting page: ${page.url}`);
         await ingestData(page, generateEmbedding, supabase as any);
       },
-      nngroupSiteConfig.isArticleUrl,
-      nngroupSiteConfig.removeQueryParams,
-      {
-        extractPublicationDate: nngroupSiteConfig.extractPublicationDate,
-        linkScope: nngroupSiteConfig.linkScope,
-      },
+      undefined,
+      true,
     );
 
     // Record the successful completion
