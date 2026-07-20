@@ -28,3 +28,7 @@ create table documents (
 
 -- Enable RLS
 alter table documents enable row level security;
+
+-- Fresh projects don't always inherit default privileges for service_role;
+-- grant explicitly so the API can read/write this table.
+grant select, insert, update, delete on public.documents to service_role;

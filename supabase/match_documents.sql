@@ -42,3 +42,7 @@ begin
   limit match_count;
 end;
 $$;
+
+-- Fresh projects don't always inherit default privileges for service_role;
+-- grant explicitly so the API can call this function.
+grant execute on function public.match_documents to service_role;

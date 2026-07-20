@@ -12,3 +12,7 @@ create index if not exists idx_crawled_pages_url on crawled_pages(url);
 
 -- Enable RLS
 alter table crawled_pages enable row level security;
+
+-- Fresh projects don't always inherit default privileges for service_role;
+-- grant explicitly so the API can read/write this table.
+grant select, insert, update, delete on public.crawled_pages to service_role;
