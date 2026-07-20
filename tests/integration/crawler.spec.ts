@@ -204,6 +204,34 @@ test.describe("crawlWebsite()", () => {
     ).toBe(false);
   });
 
+  test("should seed the crawl queue with multiple start URLs", async () => {
+    // One seed is also a link discovered while crawling the other seed,
+    // so this also exercises that a page is only ever crawled once.
+    const startUrls = [
+      "http://info.cern.ch/",
+      "http://info.cern.ch/hypertext/WWW/TheProject.html",
+    ];
+    const numberOfPages = 5;
+
+    const crawledUrls: string[] = [];
+    const visited = await crawlWebsite(
+      startUrls,
+      numberOfPages,
+      async (page) => {
+        crawledUrls.push(page.url);
+      },
+    );
+
+    // Both seed URLs were visited
+    for (const seedUrl of startUrls) {
+      expect(visited.has(seedUrl)).toBe(true);
+    }
+
+    // No page was processed more than once
+    expect(new Set(crawledUrls).size).toBe(crawledUrls.length);
+    expect(crawledUrls).toHaveLength(numberOfPages);
+  });
+
   test("should traverse pages outside subdirectory but only scrape pages inside", async () => {
     const startUrl = "http://info.cern.ch/"; // Outside
     const targetSubdirectory = "http://info.cern.ch/hypertext/WWW/"; // Inside

@@ -233,7 +233,7 @@ export interface CrawlSiteOptions {
 
 // crawlWebsite now manages the browser lifecycle
 export async function crawlWebsite(
-  startUrl: string,
+  startUrl: string | string[],
   limit: number = 1000,
   onPageCrawled?: (page: PageData) => Promise<void>,
   targetSubdirectory?: ArticleUrlMatcher,
@@ -241,10 +241,11 @@ export async function crawlWebsite(
   siteOptions?: CrawlSiteOptions,
 ): Promise<Set<string>> {
   const browser = await getBrowser();
-  const startOrigin = new URL(startUrl).origin;
+  const startUrls = Array.isArray(startUrl) ? startUrl : [startUrl];
+  const startOrigin = new URL(startUrls[0]).origin;
 
   // URLs to visit (using a Set to automatically prevent duplicate queuing)
-  const queue = new Set<string>([startUrl]);
+  const queue = new Set<string>(startUrls);
   // URLs that have already been processed
   const visited = new Set<string>();
   let crawledCount = 0;
