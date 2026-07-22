@@ -1,13 +1,13 @@
-# Design-to-Code Assistant
+# Loftwork Search Assistant
 
-A research assistant for UX designers and front-end developers. Ask natural-language questions about design and web development best practices, and get synthesized, cited answers drawn from four authoritative publications.
+A NotebookLM-style search assistant for [Loftwork](https://loftwork.com/)'s website. Ask natural-language questions in Japanese, English, or Traditional Chinese, and get synthesized, cited answers drawn from across the entire site.
 
 ## Sources
 
-- [Nielsen Norman Group](https://www.nngroup.com/)
-- [Smashing Magazine](https://www.smashingmagazine.com/)
-- [CSS-Tricks](https://css-tricks.com/)
-- [web.dev](https://web.dev/)
+Full-domain coverage of [loftwork.com](https://loftwork.com/), across all three language sections:
+- Japanese (`/jp/`)
+- English (`/en/`)
+- Traditional Chinese (`/tc/`)
 
 ## Features
 
@@ -32,8 +32,8 @@ A research assistant for UX designers and front-end developers. Ask natural-lang
 
 ### 1. Clone the repository
 ```bash
-git clone https://github.com/masakudamatsu/design-to-code-assistant.git
-cd design-to-code-assistant
+git clone https://github.com/masakudamatsu/loftwork-search-assistant.git
+cd loftwork-search-assistant
 ```
 
 ### 2. Install dependencies
