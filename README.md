@@ -56,6 +56,7 @@ npm install
         1.  `documents.sql`: Sets up the core `documents` table and `vector` extension.
         2.  `crawled_pages.sql`: Sets up the tracking table for smart updates.
         3.  `match_documents.sql`: Creates the vector search function.
+        4.  `crawl_status.sql`: Sets up the tracking table for the "last crawled" timestamp.
 
 ### 4. AI & Embeddings Setup (Hugging Face)
 - Sign up for a free account at [Hugging Face](https://huggingface.co/).
