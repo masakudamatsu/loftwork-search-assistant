@@ -1,5 +1,7 @@
 import { test, expect, chromium, Browser } from "@playwright/test";
 import { crawlPage, crawlWebsite, extractLinks } from "@/lib/crawler";
+import { createServer, Server } from "http";
+import type { AddressInfo } from "net";
 
 const pageWithMain = "https://www.wikipedia.org";
 const pageWithoutMain = "https://www.google.com";
@@ -65,6 +67,61 @@ test.describe("crawlPage()", () => {
     expect(result).not.toBeNull();
     // The returned URL should be the one after redirect
     expect(result?.url).toBe(redirectUrl.destination);
+  });
+});
+
+test.describe("crawlPage() with client-side-rendered content", () => {
+  let browser: Browser;
+  let server: Server;
+  let fixtureUrl: string;
+
+  // Local fixture, not a live site: reproduces loftwork.com/jp/work's failure
+  // mode (shell HTML loads, then a fetch() call injects the real content)
+  // with deterministic timing, instead of depending on a real site's timing.
+  test.beforeAll(async () => {
+    browser = await chromium.launch();
+
+    server = createServer((req, res) => {
+      if (req.url === "/cards") {
+        setTimeout(() => {
+          res.writeHead(200, { "Content-Type": "text/html" });
+          res.end("<div>Case study card content</div>");
+        }, 300);
+        return;
+      }
+
+      res.writeHead(200, { "Content-Type": "text/html" });
+      res.end(`
+        <html>
+          <body>
+            <main><p>Page shell content</p></main>
+            <script>
+              fetch("/cards")
+                .then((r) => r.text())
+                .then((html) => {
+                  document.querySelector("main").insertAdjacentHTML("beforeend", html);
+                });
+            </script>
+          </body>
+        </html>
+      `);
+    });
+    await new Promise<void>((resolve) => server.listen(0, resolve));
+    const { port } = server.address() as AddressInfo;
+    fixtureUrl = `http://127.0.0.1:${port}/`;
+  });
+
+  test.afterAll(async () => {
+    await browser.close();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  });
+
+  test("should include content fetched by client-side JS after initial load", async () => {
+    const result = await crawlPage(browser, fixtureUrl);
+
+    expect(result).not.toBeNull();
+    expect(result?.content).toContain("Page shell content");
+    expect(result?.content).toContain("Case study card content");
   });
 });
 

@@ -38,8 +38,8 @@ export async function crawlPage(
   const page = await browser.newPage();
   try {
     const response = await page.goto(url, {
-      waitUntil: "domcontentloaded",
-      timeout: 10000, // reduced from the default 30000ms
+      waitUntil: "networkidle",
+      timeout: 15000, // raised from 10000ms: networkidle waits for client-side JS to finish fetching/rendering content
     });
 
     // Check if the page loaded successfully
