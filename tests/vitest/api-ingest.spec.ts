@@ -1,5 +1,9 @@
 import { describe, test, expect, vi, beforeEach, afterEach } from "vitest";
-import { GET, LOFTWORK_ENTRY_URLS } from "@/app/api/ingest/route";
+import {
+  GET,
+  LOFTWORK_ENTRY_URLS,
+  LOFTWORK_QUERY_PARAM_EXCEPTIONS,
+} from "@/app/api/ingest/route";
 import { NextRequest } from "next/server";
 import { crawlWebsite } from "@/lib/crawler";
 
@@ -74,13 +78,15 @@ describe("Ingest API (GET)", () => {
 
     // Seeded with all three language entry points, no per-site content-type
     // filtering (undefined targetSubdirectory), query params stripped, and
-    // no siteOptions (no publication-date hook exists yet for Loftwork).
+    // siteOptions carrying the one Loftwork-specific query-param exception
+    // (the Groups filter view, which isn't reachable without its query string).
     expect(crawlWebsite).toHaveBeenCalledWith(
       LOFTWORK_ENTRY_URLS,
       100,
       expect.any(Function),
       undefined,
       true,
+      { queryParamExceptions: LOFTWORK_QUERY_PARAM_EXCEPTIONS },
     );
   });
 });

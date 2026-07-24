@@ -487,5 +487,58 @@ describe("crawlPage (Vitest)", () => {
 
       expect(links).toContain("http://example.com/a?foo=bar");
     });
+
+    test("should NOT remove query params for a URL listed in queryParamExceptions, even when removeQueryParams is true", async () => {
+      const exceptionUrl = "http://example.com/work?filter=group";
+      const linksWithQueries = ["http://example.com/a?foo=bar", exceptionUrl];
+
+      mocks.evaluate.mockImplementation(
+        async (fn: any, { removeQueryParams, queryParamExceptions }: any) => {
+          const results = linksWithQueries.map((link) => {
+            const urlObj = new URL(link, "http://example.com/");
+            if (
+              removeQueryParams &&
+              !queryParamExceptions.includes(urlObj.href)
+            ) {
+              urlObj.search = "";
+            }
+            return urlObj.href;
+          });
+          return results;
+        },
+      );
+
+      const links = await extractLinks(mocks.browser as any, mockUrl, true, [
+        exceptionUrl,
+      ]);
+
+      expect(links).toContain("http://example.com/a"); // stripped, as normal
+      expect(links).toContain(exceptionUrl); // preserved, exact match
+    });
+
+    test("should still strip query params for a URL that merely resembles a queryParamExceptions entry", async () => {
+      const exceptionUrl = "http://example.com/work?filter=group";
+      const similarButDifferentUrl = "http://example.com/work?filter=other";
+
+      mocks.evaluate.mockImplementation(
+        async (fn: any, { removeQueryParams, queryParamExceptions }: any) => {
+          const urlObj = new URL(similarButDifferentUrl, "http://example.com/");
+          if (
+            removeQueryParams &&
+            !queryParamExceptions.includes(urlObj.href)
+          ) {
+            urlObj.search = "";
+          }
+          return [urlObj.href];
+        },
+      );
+
+      const links = await extractLinks(mocks.browser as any, mockUrl, true, [
+        exceptionUrl,
+      ]);
+
+      expect(links).toContain("http://example.com/work");
+      expect(links).not.toContain(similarButDifferentUrl);
+    });
   });
 });

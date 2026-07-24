@@ -39,7 +39,7 @@ export async function crawlPage(
   try {
     const response = await page.goto(url, {
       waitUntil: "networkidle",
-      timeout: 15000, // raised from 10000ms: networkidle waits for client-side JS to finish fetching/rendering content
+      timeout: 30000, // networkidle waits for client-side JS to finish fetching/rendering content
     });
 
     // Check if the page loaded successfully
@@ -130,6 +130,7 @@ export async function extractLinks(
   browser: Browser,
   url: string,
   removeQueryParams: boolean = false,
+  queryParamExceptions: string[] = [],
 ): Promise<string[]> {
   if (!url) {
     return [];
@@ -142,7 +143,7 @@ export async function extractLinks(
     const pageOrigin = new URL(url).origin;
 
     const links = await page.evaluate(
-      ({ pageOrigin, removeQueryParams }) => {
+      ({ pageOrigin, removeQueryParams, queryParamExceptions }) => {
         const allLinks = Array.from(document.querySelectorAll("a"));
         const internalLinks = new Set<string>();
 
@@ -165,8 +166,12 @@ export async function extractLinks(
           // Remove the hash from the URL
           urlObj.hash = "";
 
-          // Optionally remove query parameters
-          if (removeQueryParams) {
+          // Optionally remove query parameters, unless this exact URL is
+          // exempted (e.g. a page that isn't reachable without its query string)
+          if (
+            removeQueryParams &&
+            !queryParamExceptions.includes(urlObj.href)
+          ) {
             urlObj.search = "";
           }
 
@@ -186,7 +191,7 @@ export async function extractLinks(
 
         return Array.from(internalLinks);
       },
-      { pageOrigin, removeQueryParams },
+      { pageOrigin, removeQueryParams, queryParamExceptions },
     ); // Pass the page's origin from Node.js to the browser context.
 
     return links;
@@ -229,6 +234,10 @@ export interface CrawlSiteOptions {
   // Filters which discovered links get enqueued at all (distinct from
   // targetSubdirectory, which only gates content-scraping eligibility).
   linkScope?: ArticleUrlMatcher;
+  // Exact absolute URLs (including query string) that must be preserved
+  // verbatim when removeQueryParams is true, for pages that are not
+  // reachable without their query string.
+  queryParamExceptions?: string[];
 }
 
 // crawlWebsite now manages the browser lifecycle
@@ -286,6 +295,7 @@ export async function crawlWebsite(
           browser,
           pageData.url,
           removeQueryParams,
+          siteOptions?.queryParamExceptions,
         );
         // 4. Add new, unvisited, in-scope links to the queue
         for (const link of links) {

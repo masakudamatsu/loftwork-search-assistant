@@ -16,6 +16,15 @@ export const LOFTWORK_ENTRY_URLS = [
   "https://loftwork.com/tc/",
 ];
 
+// The Groups filter view is not reachable without its query string — unlike
+// every other loftwork.com link — so it must be exempted from the
+// tracking-param stripping that removeQueryParams otherwise applies site-wide.
+// Scoped to this exact JP URL only; the EN/TC equivalents haven't been
+// confirmed to have the same issue.
+export const LOFTWORK_QUERY_PARAM_EXCEPTIONS = [
+  "https://loftwork.com/jp/work?filter=group",
+];
+
 export async function GET(request: NextRequest) {
   const authHeader = request.headers.get("authorization");
   if (authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
@@ -41,6 +50,7 @@ export async function GET(request: NextRequest) {
       },
       undefined,
       true,
+      { queryParamExceptions: LOFTWORK_QUERY_PARAM_EXCEPTIONS },
     );
 
     // Record the successful completion
