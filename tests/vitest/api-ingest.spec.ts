@@ -82,14 +82,19 @@ describe("Ingest API (GET)", () => {
     // are still followed by crawlWebsite regardless), query params
     // stripped, and siteOptions carrying the one Loftwork-specific
     // query-param exception (the Groups filter view, which isn't reachable
-    // without its query string).
+    // without its query string) plus the site's content-wrapper selector
+    // (loftwork.com pages have no <main>; .mainContents is the template's
+    // stable content wrapper across all page types).
     expect(crawlWebsite).toHaveBeenCalledWith(
       LOFTWORK_ENTRY_URLS,
       100,
       expect.any(Function),
       isLoftworkContentUrl,
       true,
-      { queryParamExceptions: LOFTWORK_QUERY_PARAM_EXCEPTIONS },
+      {
+        queryParamExceptions: LOFTWORK_QUERY_PARAM_EXCEPTIONS,
+        contentSelector: ".mainContents",
+      },
     );
   });
 });

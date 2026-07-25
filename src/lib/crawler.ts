@@ -30,6 +30,7 @@ export async function crawlPage(
   visited?: Set<string>,
   targetSubdirectory?: ArticleUrlMatcher,
   extractPublicationDate?: PublicationDateExtractor,
+  contentSelector?: string,
 ): Promise<PageData | null> {
   if (!url) {
     return null;
@@ -82,9 +83,15 @@ export async function crawlPage(
     }
 
     const data = await page.evaluate(
-      ({ finalUrl, lastModified }) => {
+      ({ finalUrl, lastModified, contentSelector }) => {
+        const selected = contentSelector
+          ? document.querySelector(contentSelector)
+          : null;
         const main = document.querySelector("main");
-        const content = main ? main.innerText : document.body.innerText;
+        const article = document.querySelector("article");
+        const content = (
+          (selected ?? main ?? article ?? document.body) as HTMLElement
+        ).innerText;
         const title = document.title;
         const metaDescription = document.querySelector(
           'meta[name="description"]',
@@ -101,7 +108,7 @@ export async function crawlPage(
           lastModified,
         };
       },
-      { finalUrl, lastModified },
+      { finalUrl, lastModified, contentSelector },
     );
 
     let publicationDate: string | undefined;
@@ -238,6 +245,10 @@ export interface CrawlSiteOptions {
   // verbatim when removeQueryParams is true, for pages that are not
   // reachable without their query string.
   queryParamExceptions?: string[];
+  // CSS selector tried before the generic main -> article -> body chain,
+  // for sites whose template wrapper isn't reliably the first <article> in
+  // DOM order (e.g. a page with multiple <article> elements).
+  contentSelector?: string;
 }
 
 // crawlWebsite now manages the browser lifecycle
@@ -280,6 +291,7 @@ export async function crawlWebsite(
         visited,
         targetSubdirectory,
         siteOptions?.extractPublicationDate,
+        siteOptions?.contentSelector,
       );
       if (pageData) {
         crawledCount++;

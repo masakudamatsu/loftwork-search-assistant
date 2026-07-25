@@ -420,6 +420,74 @@ describe("crawlPage (Vitest)", () => {
     });
   });
 
+  describe("content selection", () => {
+    const mockUrl = "http://example.com/page";
+
+    beforeEach(() => {
+      mocks.goto.mockResolvedValue({
+        ok: () => true,
+        status: () => 200,
+        url: () => mockUrl,
+        headers: () => ({}),
+      });
+    });
+
+    test("prefers <article> over <body> when <main> is absent", async () => {
+      document.body.innerHTML =
+        "<header>Nav noise</header><article>Real content</article><footer>Footer noise</footer>";
+
+      const result = await crawlPage(mocks.browser as any, mockUrl);
+
+      expect(result?.content).toContain("Real content");
+      expect(result?.content).not.toContain("Nav noise");
+      expect(result?.content).not.toContain("Footer noise");
+    });
+
+    test("still prefers <main> over <article> when both exist", async () => {
+      document.body.innerHTML =
+        "<main>Main content</main><article>Article content</article>";
+
+      const result = await crawlPage(mocks.browser as any, mockUrl);
+
+      expect(result?.content).toContain("Main content");
+      expect(result?.content).not.toContain("Article content");
+    });
+
+    test("contentSelector, when it matches, wins over <main>/<article>/<body>", async () => {
+      document.body.innerHTML =
+        '<main>Main content</main><article class="mainContents">Selector content</article>';
+
+      const result = await crawlPage(
+        mocks.browser as any,
+        mockUrl,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        ".mainContents",
+      );
+
+      expect(result?.content).toContain("Selector content");
+      expect(result?.content).not.toContain("Main content");
+    });
+
+    test("falls back to the main -> article -> body chain when contentSelector matches nothing", async () => {
+      document.body.innerHTML = "<article>Article content</article>";
+
+      const result = await crawlPage(
+        mocks.browser as any,
+        mockUrl,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        ".mainContents",
+      );
+
+      expect(result?.content).toContain("Article content");
+    });
+  });
+
   describe("extractLinks (Vitest)", () => {
     const mockUrl = "http://example.com/page";
 

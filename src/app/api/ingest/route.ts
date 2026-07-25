@@ -115,7 +115,10 @@ export async function GET(request: NextRequest) {
       },
       isLoftworkContentUrl,
       true,
-      { queryParamExceptions: LOFTWORK_QUERY_PARAM_EXCEPTIONS },
+      {
+        queryParamExceptions: LOFTWORK_QUERY_PARAM_EXCEPTIONS,
+        contentSelector: ".mainContents",
+      },
     );
 
     // Record the successful completion
