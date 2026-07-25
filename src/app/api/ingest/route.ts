@@ -25,6 +25,71 @@ export const LOFTWORK_QUERY_PARAM_EXCEPTIONS = [
   "https://loftwork.com/jp/work?filter=group",
 ];
 
+// Index/listing pages that only link to detail pages and add no retrieval
+// value of their own. Content scraping is skipped for these (crawlWebsite
+// still calls extractLinks() on every visited page regardless of content,
+// so their linked detail pages are still discovered normally).
+// Covers all three language sections (JP/EN/TC) — confirmed via manual
+// smoke test (cron-authenticated GET /api/ingest) that content ingestion
+// is correctly skipped for each of these URLs.
+//
+// Note: the Groups filter URL is hard-coded here rather than derived from
+// LOFTWORK_QUERY_PARAM_EXCEPTIONS above — that list means "preserve this
+// URL's query string," which is a separate concern from "don't ingest this
+// URL's content." They currently overlap on this one page by coincidence,
+// not by rule; LOFTWORK_QUERY_PARAM_EXCEPTIONS may later gain entries for
+// pages that DO need ingesting, so the two lists must stay independent.
+export const LOFTWORK_INDEX_PAGE_URLS = [
+  "https://loftwork.com/jp/",
+  "https://loftwork.com/jp/work",
+  "https://loftwork.com/jp/finding",
+  "https://loftwork.com/jp/event",
+  "https://loftwork.com/jp/people",
+  "https://loftwork.com/jp/work?filter=group",
+  "https://loftwork.com/jp/method",
+  "https://loftwork.com/jp/news",
+  "https://loftwork.com/jp/category/organization",
+  "https://loftwork.com/jp/category/knowledge",
+  "https://loftwork.com/jp/category/place",
+  "https://loftwork.com/jp/category/narrative",
+  "https://loftwork.com/en/",
+  "https://loftwork.com/en/what/",
+  "https://loftwork.com/en/finding/",
+  "https://loftwork.com/en/news/",
+  "https://loftwork.com/en/people/",
+  "https://loftwork.com/en/how/",
+  "https://loftwork.com/en/event/",
+  "https://loftwork.com/tc/",
+  "https://loftwork.com/tc/work/",
+  "https://loftwork.com/tc/finding/",
+  "https://loftwork.com/tc/event/",
+  "https://loftwork.com/tc/people/",
+  "https://loftwork.com/tc/news/",
+];
+
+// Tag archive pages are unbounded in number, so matched by path prefix
+// rather than an exact list.
+export const LOFTWORK_INDEX_PAGE_PATH_PREFIXES = [
+  "https://loftwork.com/jp/tags_main/",
+  "https://loftwork.com/jp/tags_sub/",
+  "https://loftwork.com/en/tags_main/",
+  "https://loftwork.com/en/tags_sub/",
+  "https://loftwork.com/tc/tags_main/",
+  "https://loftwork.com/tc/tags_sub/",
+];
+
+// indexPageUrls/indexPagePathPrefixes are parameterized (defaulting to the
+// real Loftwork lists above) so the matching logic itself can be unit
+// tested against synthetic data, independent of today's exact URL list.
+export function isLoftworkContentUrl(
+  url: string,
+  indexPageUrls: string[] = LOFTWORK_INDEX_PAGE_URLS,
+  indexPagePathPrefixes: string[] = LOFTWORK_INDEX_PAGE_PATH_PREFIXES,
+): boolean {
+  if (indexPageUrls.includes(url)) return false;
+  return !indexPagePathPrefixes.some((prefix) => url.startsWith(prefix));
+}
+
 export async function GET(request: NextRequest) {
   const authHeader = request.headers.get("authorization");
   if (authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
@@ -48,7 +113,7 @@ export async function GET(request: NextRequest) {
         console.log(`Ingesting page: ${page.url}`);
         await ingestData(page, generateEmbedding, supabase as any);
       },
-      undefined,
+      isLoftworkContentUrl,
       true,
       { queryParamExceptions: LOFTWORK_QUERY_PARAM_EXCEPTIONS },
     );

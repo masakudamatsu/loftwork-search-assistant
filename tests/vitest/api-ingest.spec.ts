@@ -3,6 +3,7 @@ import {
   GET,
   LOFTWORK_ENTRY_URLS,
   LOFTWORK_QUERY_PARAM_EXCEPTIONS,
+  isLoftworkContentUrl,
 } from "@/app/api/ingest/route";
 import { NextRequest } from "next/server";
 import { crawlWebsite } from "@/lib/crawler";
@@ -76,17 +77,74 @@ describe("Ingest API (GET)", () => {
     const res = await GET(req);
     expect(res.status).toBe(200);
 
-    // Seeded with all three language entry points, no per-site content-type
-    // filtering (undefined targetSubdirectory), query params stripped, and
-    // siteOptions carrying the one Loftwork-specific query-param exception
-    // (the Groups filter view, which isn't reachable without its query string).
+    // Seeded with all three language entry points, index/listing pages
+    // excluded from content scraping via isLoftworkContentUrl (their links
+    // are still followed by crawlWebsite regardless), query params
+    // stripped, and siteOptions carrying the one Loftwork-specific
+    // query-param exception (the Groups filter view, which isn't reachable
+    // without its query string).
     expect(crawlWebsite).toHaveBeenCalledWith(
       LOFTWORK_ENTRY_URLS,
       100,
       expect.any(Function),
-      undefined,
+      isLoftworkContentUrl,
       true,
       { queryParamExceptions: LOFTWORK_QUERY_PARAM_EXCEPTIONS },
     );
+  });
+});
+
+describe("isLoftworkContentUrl", () => {
+  const mockIndexUrls = [
+    "https://example.com/index-a",
+    "https://example.com/index-b",
+  ];
+  const mockPathPrefixes = ["https://example.com/archive/"];
+
+  test("returns false for a URL in the exact index-page list", () => {
+    expect(
+      isLoftworkContentUrl(
+        "https://example.com/index-a",
+        mockIndexUrls,
+        mockPathPrefixes,
+      ),
+    ).toBe(false);
+  });
+
+  test("returns false for a URL under an index-page path prefix", () => {
+    expect(
+      isLoftworkContentUrl(
+        "https://example.com/archive/some-tag",
+        mockIndexUrls,
+        mockPathPrefixes,
+      ),
+    ).toBe(false);
+  });
+
+  test("returns true for a URL matching neither the exact list nor a prefix", () => {
+    expect(
+      isLoftworkContentUrl(
+        "https://example.com/real-article",
+        mockIndexUrls,
+        mockPathPrefixes,
+      ),
+    ).toBe(true);
+  });
+
+  test("returns true for a URL that resembles a prefix without actually starting with it", () => {
+    expect(
+      isLoftworkContentUrl(
+        "https://example.com/archived-page",
+        mockIndexUrls,
+        mockPathPrefixes,
+      ),
+    ).toBe(true);
+  });
+
+  test("defaults to the real Loftwork index-page lists when none are passed", () => {
+    expect(isLoftworkContentUrl("https://loftwork.com/jp/work")).toBe(false);
+    expect(
+      isLoftworkContentUrl("https://loftwork.com/jp/case/some-project"),
+    ).toBe(true);
   });
 });
