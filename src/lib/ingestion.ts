@@ -214,12 +214,22 @@ export async function ingestData(
     return;
   }
 
-  // 2. Process & Embed
-  const chunks = await processPage(page);
-  const embeddings = await generateEmbeddings(chunks, generator);
-
-  // 3. Store Data
-  await storeEmbeddings(embeddings, client);
+  // 2. Process & Embed, 3. Store Data
+  // Isolated in its own try/catch: a single page's embedding/storage
+  // failure must not abort the whole crawl. Skipping step 4 below on
+  // failure means the page has no crawled_pages row, so shouldIngestPage
+  // naturally retries it on the next crawl.
+  try {
+    const chunks = await processPage(page);
+    const embeddings = await generateEmbeddings(chunks, generator);
+    await storeEmbeddings(embeddings, client);
+  } catch (error) {
+    console.error(
+      `Ingestion failed for ${page.url}, will retry on next crawl:`,
+      error,
+    );
+    return;
+  }
 
   // 4. Update Tracking Table
   await updateCrawledPage(page, client);

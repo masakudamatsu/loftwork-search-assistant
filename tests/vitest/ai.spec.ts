@@ -1,7 +1,10 @@
-import { describe, test, expect, vi, beforeEach } from "vitest";
+import { describe, test, expect, vi, beforeEach, afterEach } from "vitest";
 import * as aiLib from "@/lib/ai";
 import { supabase } from "@/lib/supabase";
-import { InferenceClient } from "@huggingface/inference";
+import {
+  InferenceClient,
+  InferenceClientProviderApiError,
+} from "@huggingface/inference";
 
 // Mock the dependencies
 vi.mock("@/lib/supabase", () => ({
@@ -17,17 +20,37 @@ const { mockFeatureExtraction } = vi.hoisted(() => ({
 
 // Mock the '@huggingface/inference' package
 vi.mock("@huggingface/inference", () => {
+  // Minimal stand-in for the real error class, which carries
+  // `.httpResponse.status` (see @huggingface/inference/dist/esm/errors.d.ts),
+  // so generateEmbedding's `instanceof` check has something real to match.
+  class InferenceClientProviderApiError extends Error {
+    httpResponse: { status: number };
+    constructor(message: string, status: number) {
+      super(message);
+      this.httpResponse = { status };
+    }
+  }
+
   return {
     InferenceClient: vi.fn().mockImplementation(() => ({
       featureExtraction: mockFeatureExtraction,
     })),
+    InferenceClientProviderApiError,
   };
 });
 
 describe("AI Library", () => {
   beforeEach(() => {
-    // Reset mocks before each test
-    vi.clearAllMocks();
+    // Use resetAllMocks (not clearAllMocks): several tests below queue
+    // mockResolvedValueOnce/mockRejectedValueOnce handlers that the
+    // current (pre-retry) code doesn't fully consume in one call, and
+    // clearAllMocks doesn't clear that queue — only resetAllMocks does.
+    vi.resetAllMocks();
+  });
+
+  afterEach(() => {
+    // Guard against a failed test leaving fake timers active for later tests
+    vi.useRealTimers();
   });
 
   describe("generateEmbedding", () => {
@@ -42,6 +65,69 @@ describe("AI Library", () => {
         inputs: "Hello, world!",
       });
       expect(embedding).toEqual(mockEmbedding);
+    });
+
+    test("should retry on a transient 5xx error and succeed", async () => {
+      vi.useFakeTimers();
+      const mockEmbedding = Array(1024).fill(0.2);
+      mockFeatureExtraction
+        .mockRejectedValueOnce(
+          new InferenceClientProviderApiError("Gateway Timeout", 504),
+        )
+        .mockResolvedValueOnce(mockEmbedding);
+
+      const promise = aiLib.generateEmbedding("Retry me");
+      await vi.runAllTimersAsync();
+      const embedding = await promise;
+
+      expect(embedding).toEqual(mockEmbedding);
+      expect(mockFeatureExtraction).toHaveBeenCalledTimes(2);
+    });
+
+    test("should throw after exhausting retries on a persistent 5xx error", async () => {
+      vi.useFakeTimers();
+      const persistentError = new InferenceClientProviderApiError(
+        "Gateway Timeout",
+        504,
+      );
+      mockFeatureExtraction.mockRejectedValue(persistentError);
+
+      const promise = aiLib.generateEmbedding("Always fails");
+      // Attach the rejection handler now (before advancing timers) so the
+      // eventual rejection is never briefly unhandled.
+      const assertion = expect(promise).rejects.toBe(persistentError);
+      await vi.runAllTimersAsync();
+      await assertion;
+
+      expect(mockFeatureExtraction).toHaveBeenCalledTimes(3);
+    });
+
+    test("should not retry on a non-transient (4xx) error", async () => {
+      const clientError = new InferenceClientProviderApiError(
+        "Bad Request",
+        400,
+      );
+      mockFeatureExtraction.mockRejectedValue(clientError);
+
+      await expect(aiLib.generateEmbedding("Bad input")).rejects.toBe(
+        clientError,
+      );
+      expect(mockFeatureExtraction).toHaveBeenCalledTimes(1);
+    });
+
+    test("should retry on a non-HTTP error (e.g. network failure)", async () => {
+      vi.useFakeTimers();
+      const mockEmbedding = Array(1024).fill(0.3);
+      mockFeatureExtraction
+        .mockRejectedValueOnce(new Error("network error"))
+        .mockResolvedValueOnce(mockEmbedding);
+
+      const promise = aiLib.generateEmbedding("Network blip");
+      await vi.runAllTimersAsync();
+      const embedding = await promise;
+
+      expect(embedding).toEqual(mockEmbedding);
+      expect(mockFeatureExtraction).toHaveBeenCalledTimes(2);
     });
   });
 

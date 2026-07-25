@@ -338,3 +338,35 @@ describe("Publication Date Threading", () => {
     expect(insertedData[0].publication_date).toBeUndefined();
   });
 });
+
+describe("Resilience to Embedding/Storage Failures", () => {
+  test("ingestData does not throw when the embedding generator always fails, and persists nothing", async () => {
+    const { client, insertMock, upsertMock } = createMockSupabaseClient();
+    const failingGenerator: EmbeddingGenerator = async () => {
+      throw new Error("HF API failure");
+    };
+
+    await expect(
+      ingestData(samplePage, failingGenerator, client),
+    ).resolves.toBeUndefined();
+
+    // The page wasn't successfully ingested, so it must not be recorded as
+    // stored (documents) or as crawled (crawled_pages) — both would wrongly
+    // suppress a retry on the next crawl otherwise.
+    expect(insertMock).not.toHaveBeenCalled();
+    expect(upsertMock).not.toHaveBeenCalled();
+  });
+
+  test("ingestData does not throw when storing embeddings fails, and does not update crawled_pages", async () => {
+    const { client, insertMock, upsertMock } = createMockSupabaseClient();
+    insertMock.mockResolvedValue({ error: { message: "insert failed" } });
+
+    await expect(
+      ingestData(samplePage, mockGenerator, client),
+    ).resolves.toBeUndefined();
+
+    // updateCrawledPage must be skipped so shouldIngestPage retries this
+    // page on the next crawl instead of treating it as done.
+    expect(upsertMock).not.toHaveBeenCalled();
+  });
+});
