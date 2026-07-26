@@ -30,19 +30,31 @@ const ChatInterface: FC<ChatInterfaceProps> = ({ lastCrawledAt }) => {
   const isStreaming = status === "streaming";
 
   return (
-    <main className="flex h-screen flex-col">
+    <main className="flex h-screen flex-col p-4 sm:p-8">
       {messages.length === 0 ? (
         // Welcome Screen
-        <div className="flex h-full flex-col items-center justify-center">
-          <div className="mb-4 text-center">
-            <h1 className="text-4xl font-bold">Site Search Chatbot</h1>
-            <p className="text-gray-500">
-              Ask questions about the site content.
+        <div className="flex h-full flex-col gap-8 items-center justify-center mx-2 sm:mx-16 md:mx-auto max-w-[650px]">
+          <div className="flex flex-col gap-4 font-sans mb-4 text-left text-white">
+            <h1 className="font-figtree text-[10vw] sm:text-[8vw] md:text-7xl leading-none font-semibold">
+              Loftwork.com <span>Search Assistant</span>
+            </h1>
+            <p className="">
+              Loftwork について知りたいことを入力してください。
+              サイト全体を検索して、参照ページへのリンク付きでお答えします。
             </p>
-            <MetadataDisplay variant="welcome" lastCrawledAt={lastCrawledAt} />
           </div>
 
-          <div className="grid w-full max-w-2xl gap-3 p-4 sm:grid-cols-2">
+          <div className="w-full max-w-2xl">
+            <ChatInput
+              onSendMessage={handleSendMessage}
+              isLoading={isLoading}
+              stop={stop}
+            />
+          </div>
+          <h2 className="font-figtree text-1xl font-semibold text-white w-full text-left">
+            Popular Questions
+          </h2>
+          <div className="grid w-full max-w-2xl gap-3 sm:grid-cols-2">
             {suggestedQuestions.map((question) => (
               <SuggestedQuestionCard
                 key={question}
@@ -51,14 +63,7 @@ const ChatInterface: FC<ChatInterfaceProps> = ({ lastCrawledAt }) => {
               />
             ))}
           </div>
-
-          <div className="w-full max-w-2xl p-4">
-            <ChatInput
-              onSendMessage={handleSendMessage}
-              isLoading={isLoading}
-              stop={stop}
-            />
-          </div>
+          <MetadataDisplay variant="welcome" lastCrawledAt={lastCrawledAt} />
         </div>
       ) : (
         // Active Chat
@@ -75,7 +80,7 @@ const ChatInterface: FC<ChatInterfaceProps> = ({ lastCrawledAt }) => {
                   </p>
                   <button
                     onClick={() => regenerate()}
-                    className="rounded bg-blue-500 px-4 py-2 font-bold text-white hover:bg-blue-700"
+                    className="rounded bg-blue-500 px-4 py-2 font-semibold text-white hover:bg-blue-700"
                   >
                     Ask Again
                   </button>

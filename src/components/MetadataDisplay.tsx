@@ -36,10 +36,6 @@ const MetadataDisplay: FC<MetadataDisplayProps> = ({
   return (
     <div className={containerClasses}>
       <p>
-        Searching:{" "}
-        <span className="font-mono">{process.env.NEXT_PUBLIC_TARGET_URL}</span>
-      </p>
-      <p>
         Last crawled: <span className="font-mono">{formattedDate}</span>
       </p>
       <p>

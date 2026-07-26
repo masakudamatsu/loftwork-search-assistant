@@ -32,7 +32,7 @@ export default function ChatMessage({
     >
       <div
         className={`prose prose-invert rounded-2xl p-4 max-w-xl ${
-          isUser ? "bg-blue-500 text-white" : "bg-gray-700"
+          isUser ? "bg-[#43475f] text-white" : "bg-[#262a42] text-white"
         }`}
       >
         {/* Let TypeScript infer the type of 'part' here */}
@@ -69,7 +69,7 @@ export default function ChatMessage({
                           target="_blank"
                           rel="noopener noreferrer"
                           aria-describedby={footnoteLabelId}
-                          className="mx-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-blue-500/25 px-1 align-baseline text-[10px] font-medium leading-none text-blue-300 no-underline hover:bg-blue-500/40 hover:text-blue-100"
+                          className="mx-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[#c0a700] px-1 align-baseline text-[10px] font-medium leading-none text-white no-underline hover:bg-blue-500/40 hover:text-blue-100"
                         />
                       );
                     }
@@ -89,7 +89,7 @@ export default function ChatMessage({
                         {...props}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline text-[11px] text-blue-400 underline decoration-blue-400/30 underline-offset-2 hover:text-blue-300 hover:decoration-blue-300"
+                        className="inline text-[11px] text-[#c0a700] underline decoration-[#c0a700] underline-offset-2 hover:text-blue-300 hover:decoration-blue-300"
                       />
                     );
                   },
@@ -103,7 +103,7 @@ export default function ChatMessage({
                     return (
                       <section
                         {...props}
-                        className="mt-3 border-t border-gray-600/50 pt-2 text-[11px] leading-snug text-gray-400"
+                        className="mt-3 border-t border-gray-600/50 pt-2 text-[11px] leading-snug text-white"
                       />
                     );
                   },
@@ -114,9 +114,9 @@ export default function ChatMessage({
                     return (
                       <h2
                         id={footnoteLabelId}
-                        className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-gray-500"
+                        className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-white"
                       >
-                        Sources
+                        参照ページ
                       </h2>
                     );
                   },

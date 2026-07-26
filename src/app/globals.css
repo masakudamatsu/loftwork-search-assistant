@@ -8,4 +8,27 @@
       opacity: 0;
     }
   }
+  --font-sans:
+    YakuHanJP, "Hiragino Kaku Gothic Pro", "ヒラギノ角ゴ Pro W3", "メイリオ",
+    Meiryo, Osaka, "ＭＳ Ｐゴシック", Arial, sans-serif;
+  --font-figtree: "Figtree", sans-serif;
+}
+
+@layer basebase {
+  h1,
+  h2,
+  h3 {
+    font-feature-settings: "palt"; /* 見出しは詰め組み */
+  }
+  h1,
+  h2,
+  h3,
+  p {
+    hyphens: auto; /* 長いアルファベットの単語・文字列をハイフンを入れて改行する */
+    line-break: strict; /* 日本語の禁則処理を適用(「っ」を行頭にしない、など） */
+    text-align: justify; /* YakuHanJPs を使ったために生じる行末の不揃いをなくす */
+  }
+  ul::marker {
+    color: currentColor; /* Override Tailwind Typography's default marker color */
+  }
 }

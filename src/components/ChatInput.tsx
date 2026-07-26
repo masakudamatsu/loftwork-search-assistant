@@ -33,14 +33,14 @@ const ChatInput = memo(function ChatInput({
         type="text"
         value={inputValue}
         onChange={(e) => setInputValue(e.target.value)}
-        placeholder="Type your question..."
+        placeholder="キーワードでも文章でも"
         disabled={isLoading}
-        className="w-full rounded-full border-2 border-gray-600 bg-gray-700 p-4 pr-16 text-white placeholder-gray-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-40"
+        className="w-full rounded-xl border-2 border-gray-600 bg-[rgba(0,0,0,0.2)] p-4 pr-16 text-white placeholder-gray-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-40"
       />
       {!isLoading ? (
         <button
           type="submit"
-          className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full bg-blue-500 p-3 text-white transition-colors hover:bg-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 focus:ring-offset-gray-700"
+          className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full bg-[#fff100] p-3 text-[#333] transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 focus:ring-offset-gray-700"
           aria-label="Send message"
         >
           <svg

@@ -69,7 +69,6 @@ Copy `.env.local.example` to `.env.local` and fill in the required values:
 - `NEXT_PUBLIC_SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` (from Supabase settings)
 - `HF_TOKEN` (your Hugging Face Access Token)
 - `CRON_SECRET` (A secret token of your choice for securing the ingest API)
-- `NEXT_PUBLIC_TARGET_URL` (The website URL you want to crawl and search)
 - `NEXT_PUBLIC_TARGET_URL_SUBDIRECTORY` (Optional: A specific subdirectory to restrict content scraping to, e.g., `https://example.com/articles/`. The crawler will still traverse links on pages outside this directory to find matching pages, but will only ingest content from pages within this path.)
 - `REMOVE_QUERY_PARAMS` (Optional: Set to `true` to strip query strings like `?utm_source=...` from discovered links. This is useful for deduplicating pages that are essentially the same but have different tracking parameters.)
 - `NEXT_PUBLIC_CHAT_MODEL` (The LLM model to use; default to `openai/gpt-oss-20b`. Note that this project uses the OpenAI-compatible endpoint of Hugging Face.)
