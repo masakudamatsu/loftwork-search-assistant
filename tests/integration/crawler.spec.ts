@@ -318,4 +318,145 @@ test.describe("crawlWebsite()", () => {
     const insidePage = "http://info.cern.ch/hypertext/WWW/TheProject.html";
     expect(scrapedPages).toContain(insidePage);
   });
+
+  test("should skip URLs already marked visited in initialState", async () => {
+    const startUrl = "http://info.cern.ch/";
+    const crawledUrls: string[] = [];
+
+    const visited = await crawlWebsite(
+      startUrl,
+      5,
+      async (page) => {
+        crawledUrls.push(page.url);
+      },
+      undefined,
+      false,
+      undefined,
+      { queue: [], visited: [startUrl] },
+    );
+
+    // The start URL was seeded as already-visited, so it must not be re-crawled
+    expect(crawledUrls).toHaveLength(0);
+    // It's still reported as visited (carried over from initialState)
+    expect(visited.has(startUrl)).toBe(true);
+  });
+
+  test("should crawl URLs seeded via initialState.queue even when the start URL is already visited", async () => {
+    const startUrl = "http://info.cern.ch/";
+    const resumedUrl = "http://info.cern.ch/hypertext/WWW/TheProject.html";
+    const crawledUrls: string[] = [];
+
+    await crawlWebsite(
+      startUrl,
+      1, // budget for exactly one page
+      async (page) => {
+        crawledUrls.push(page.url);
+      },
+      undefined,
+      false,
+      undefined,
+      { queue: [resumedUrl], visited: [startUrl] },
+    );
+
+    // With startUrl pre-visited, the single crawl slot must go to the
+    // resumed (previously-discovered-but-unvisited) URL, proving resumption
+    // actually continues the frontier rather than just re-seeding the start.
+    expect(crawledUrls).toEqual([resumedUrl]);
+  });
+
+  test("should fire onFrontierUpdate with discovered links and visitedUrls after a successful page", async () => {
+    const startUrl = "http://info.cern.ch/";
+    const events: Array<{ discovered: string[]; visitedUrls: string[] }> = [];
+
+    await crawlWebsite(
+      startUrl,
+      1,
+      undefined,
+      undefined,
+      false,
+      undefined,
+      undefined,
+      async (event) => {
+        events.push(event);
+      },
+    );
+
+    expect(events).toHaveLength(1);
+    expect(events[0].visitedUrls).toEqual([startUrl]);
+    expect(events[0].discovered.length).toBeGreaterThan(0);
+  });
+
+  test("should fire onFrontierUpdate with an empty discovered list after a failed page", async () => {
+    // http://google.com redirects off-origin to https://www.google.com,
+    // so crawlPage returns null but the URL is still marked visited.
+    const startUrl = "http://google.com/";
+    const events: Array<{ discovered: string[]; visitedUrls: string[] }> = [];
+
+    await crawlWebsite(
+      startUrl,
+      1,
+      undefined,
+      undefined,
+      false,
+      undefined,
+      undefined,
+      async (event) => {
+        events.push(event);
+      },
+    );
+
+    expect(events).toEqual([{ discovered: [], visitedUrls: [startUrl] }]);
+  });
+
+  test("should include both pre- and post-redirect URLs in a single onFrontierUpdate event", async () => {
+    const events: Array<{ discovered: string[]; visitedUrls: string[] }> = [];
+
+    await crawlWebsite(
+      redirectUrl.origin,
+      1,
+      undefined,
+      undefined,
+      false,
+      undefined,
+      undefined,
+      async (event) => {
+        events.push(event);
+      },
+    );
+
+    expect(events).toHaveLength(1);
+    expect(events[0].visitedUrls).toHaveLength(2);
+    expect(events[0].visitedUrls).toEqual(
+      expect.arrayContaining([redirectUrl.origin, redirectUrl.destination]),
+    );
+  });
+
+  test("should continue crawling even if onFrontierUpdate throws", async () => {
+    const startUrl = "http://info.cern.ch/";
+    const crawledUrls: string[] = [];
+    let frontierUpdateCalls = 0;
+
+    const visited = await crawlWebsite(
+      startUrl,
+      2,
+      async (page) => {
+        crawledUrls.push(page.url);
+      },
+      undefined,
+      false,
+      undefined,
+      undefined,
+      async () => {
+        frontierUpdateCalls++;
+        throw new Error("simulated frontier persistence failure");
+      },
+    );
+
+    // Confirms onFrontierUpdate was actually wired up and invoked -- without
+    // this, the test below would pass vacuously even with no implementation
+    // at all, since a never-called callback can never abort anything.
+    expect(frontierUpdateCalls).toBeGreaterThan(0);
+    expect(crawledUrls).toHaveLength(2);
+    expect(visited.size).toBeGreaterThanOrEqual(2);
+  });
 });

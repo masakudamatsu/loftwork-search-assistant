@@ -7,6 +7,7 @@ import {
 } from "@/app/api/ingest/route";
 import { NextRequest } from "next/server";
 import { crawlWebsite } from "@/lib/crawler";
+import { loadFrontierState, clearFrontier } from "@/lib/frontier";
 
 // Mock dependencies
 vi.mock("@/lib/crawler", () => ({
@@ -19,6 +20,12 @@ vi.mock("@/lib/ingestion", () => ({
 
 vi.mock("@/lib/ai", () => ({
   generateEmbedding: vi.fn(),
+}));
+
+vi.mock("@/lib/frontier", () => ({
+  loadFrontierState: vi.fn(),
+  recordFrontierUpdate: vi.fn(),
+  clearFrontier: vi.fn(),
 }));
 
 vi.mock("@/lib/supabase", () => ({
@@ -36,6 +43,7 @@ describe("Ingest API (GET)", () => {
     vi.resetModules();
     process.env = { ...originalEnv };
     vi.clearAllMocks();
+    (loadFrontierState as any).mockResolvedValue({ queue: [], visited: [] });
   });
 
   afterEach(() => {
@@ -66,7 +74,13 @@ describe("Ingest API (GET)", () => {
     process.env.CRON_SECRET = "secret123";
     process.env.CRAWL_LIMIT = "100";
 
-    // Mock crawlWebsite to return a Set
+    // A non-empty frontier proves the loaded state actually flows into
+    // crawlWebsite, not just an empty default that would pass accidentally.
+    const frontierState = {
+      queue: ["https://loftwork.com/jp/case/resumed"],
+      visited: ["https://loftwork.com/jp/"],
+    };
+    (loadFrontierState as any).mockResolvedValue(frontierState);
     (crawlWebsite as any).mockResolvedValue(new Set(["http://example.com"]));
 
     const req = new NextRequest("http://localhost/api/ingest", {
@@ -84,7 +98,9 @@ describe("Ingest API (GET)", () => {
     // query-param exception (the Groups filter view, which isn't reachable
     // without its query string) plus the site's content-wrapper selector
     // (loftwork.com pages have no <main>; .mainContents is the template's
-    // stable content wrapper across all page types).
+    // stable content wrapper across all page types). The 7th/8th args
+    // resume a previous crawl: the frontier state loaded from Supabase, and
+    // a callback that persists frontier changes as the crawl progresses.
     expect(crawlWebsite).toHaveBeenCalledWith(
       LOFTWORK_ENTRY_URLS,
       100,
@@ -95,7 +111,30 @@ describe("Ingest API (GET)", () => {
         queryParamExceptions: LOFTWORK_QUERY_PARAM_EXCEPTIONS,
         contentSelector: ".mainContents",
       },
+      frontierState,
+      expect.any(Function),
     );
+
+    // A completed crawl clears the frontier table, so a future invocation
+    // starts fresh instead of resuming a crawl that already finished.
+    expect(clearFrontier).toHaveBeenCalled();
+  });
+
+  test("should not clear the frontier if the crawl fails", async () => {
+    process.env.CRON_SECRET = "secret123";
+    (crawlWebsite as any).mockRejectedValue(new Error("crawl exploded"));
+
+    const req = new NextRequest("http://localhost/api/ingest", {
+      headers: { Authorization: "Bearer secret123" },
+    });
+
+    // @ts-ignore
+    const res = await GET(req);
+
+    expect(res.status).toBe(500);
+    // Leaving the frontier table populated on failure is what lets the next
+    // invocation resume instead of restarting the whole crawl from scratch.
+    expect(clearFrontier).not.toHaveBeenCalled();
   });
 });
 

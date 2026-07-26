@@ -3,6 +3,11 @@ import { crawlWebsite } from "@/lib/crawler";
 import { ingestData } from "@/lib/ingestion";
 import { generateEmbedding } from "@/lib/ai";
 import { supabase } from "@/lib/supabase";
+import {
+  loadFrontierState,
+  recordFrontierUpdate,
+  clearFrontier,
+} from "@/lib/frontier";
 
 // Allow the crawler to run for up to 60 seconds (max for Vercel Hobby)
 export const maxDuration = 60;
@@ -101,8 +106,13 @@ export async function GET(request: NextRequest) {
       ? parseInt(process.env.CRAWL_LIMIT)
       : 1000;
 
+    // Resume a previously interrupted crawl (Vercel timeout, crash) instead
+    // of re-walking the entire previously-discovered page graph. Empty when
+    // no prior crawl is in flight, matching today's from-scratch behavior.
+    const { queue, visited } = await loadFrontierState(supabase as any);
+
     // Start crawling with the ingestion callback
-    const visited = await crawlWebsite(
+    const crawlVisited = await crawlWebsite(
       LOFTWORK_ENTRY_URLS,
       limit,
       async (page) => {
@@ -119,17 +129,24 @@ export async function GET(request: NextRequest) {
         queryParamExceptions: LOFTWORK_QUERY_PARAM_EXCEPTIONS,
         contentSelector: ".mainContents",
       },
+      { queue, visited },
+      (event) => recordFrontierUpdate(event, supabase as any),
     );
 
     // Record the successful completion
     await supabase.from("crawl_status").insert({ completed_at: new Date() });
+    // The frontier was fully walked, so clear it -- the next invocation
+    // should start a fresh crawl, not "resume" one that already finished.
+    await clearFrontier(supabase as any);
 
     return NextResponse.json({
       message: "Ingestion complete",
-      visited: Array.from(visited),
+      visited: Array.from(crawlVisited),
     });
   } catch (error) {
     console.error("Ingestion failed:", error);
+    // Deliberately not clearing the frontier here -- leaving it populated
+    // is what lets the next invocation resume instead of restarting.
     return NextResponse.json(
       { error: "Failed to process ingestion request" },
       { status: 500 },

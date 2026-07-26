@@ -259,16 +259,39 @@ export async function crawlWebsite(
   targetSubdirectory?: ArticleUrlMatcher,
   removeQueryParams: boolean = false,
   siteOptions?: CrawlSiteOptions,
+  initialState?: { queue: string[]; visited: string[] },
+  onFrontierUpdate?: (event: {
+    discovered: string[];
+    visitedUrls: string[];
+  }) => Promise<void>,
 ): Promise<Set<string>> {
   const browser = await getBrowser();
   const startUrls = Array.isArray(startUrl) ? startUrl : [startUrl];
   const startOrigin = new URL(startUrls[0]).origin;
 
-  // URLs to visit (using a Set to automatically prevent duplicate queuing)
-  const queue = new Set<string>(startUrls);
+  // URLs to visit (using a Set to automatically prevent duplicate queuing).
+  // Resuming from initialState just adds to the same seed set: a URL already
+  // in initialState.visited is naturally skipped below, so with no
+  // initialState (or an empty frontier table) this is byte-identical to before.
+  const queue = new Set<string>([
+    ...startUrls,
+    ...(initialState?.queue ?? []),
+  ]);
   // URLs that have already been processed
-  const visited = new Set<string>();
+  const visited = new Set<string>(initialState?.visited ?? []);
   let crawledCount = 0;
+
+  const notifyFrontierUpdate = async (event: {
+    discovered: string[];
+    visitedUrls: string[];
+  }) => {
+    if (!onFrontierUpdate) return;
+    try {
+      await onFrontierUpdate(event);
+    } catch (error) {
+      console.warn(`Failed to record frontier update:`, error);
+    }
+  };
 
   try {
     while (queue.size > 0 && crawledCount < limit) {
@@ -310,6 +333,7 @@ export async function crawlWebsite(
           siteOptions?.queryParamExceptions,
         );
         // 4. Add new, unvisited, in-scope links to the queue
+        const discovered: string[] = [];
         for (const link of links) {
           if (visited.has(link)) continue;
           if (
@@ -319,7 +343,21 @@ export async function crawlWebsite(
             continue;
           }
           queue.add(link);
+          discovered.push(link);
         }
+
+        // Both pre- and post-redirect URLs, mirroring the double
+        // visited.add calls above, so a resume doesn't re-fetch either.
+        const visitedUrls =
+          currentUrl === pageData.url
+            ? [currentUrl]
+            : [currentUrl, pageData.url];
+        await notifyFrontierUpdate({ discovered, visitedUrls });
+      } else {
+        // pageData is null (dead link, off-origin redirect, already-visited
+        // redirect) -- still record currentUrl as visited so it isn't
+        // retried on every resume.
+        await notifyFrontierUpdate({ discovered: [], visitedUrls: [currentUrl] });
       }
       console.log(
         `${Math.round((visited.size / (visited.size + queue.size)) * 100)}% complete (${visited.size} pages have been crawled)`,
