@@ -65,6 +65,7 @@ test.describe("POST /api/ingest", () => {
   }) => {
     // 1. Trigger the ingestion API endpoint
     const response = await request.post("/api/ingest", {
+      headers: { Authorization: `Bearer ${process.env.CRON_SECRET}` },
       data: { baseUrl: CERN_URL, limit: 2 },
       timeout: 90000, // Allow up to 90 seconds for crawling and embedding
     });

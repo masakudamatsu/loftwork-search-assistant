@@ -1,6 +1,7 @@
 import { describe, test, expect, vi, beforeEach, afterEach } from "vitest";
 import {
   GET,
+  POST,
   LOFTWORK_ENTRY_URLS,
   LOFTWORK_QUERY_PARAM_EXCEPTIONS,
   isLoftworkContentUrl,
@@ -135,6 +136,67 @@ describe("Ingest API (GET)", () => {
     // Leaving the frontier table populated on failure is what lets the next
     // invocation resume instead of restarting the whole crawl from scratch.
     expect(clearFrontier).not.toHaveBeenCalled();
+  });
+});
+
+describe("Ingest API (POST)", () => {
+  const originalEnv = process.env;
+
+  beforeEach(() => {
+    vi.resetModules();
+    process.env = { ...originalEnv };
+    vi.clearAllMocks();
+  });
+
+  afterEach(() => {
+    process.env = originalEnv;
+  });
+
+  test("should return 401 if Authorization header is missing", async () => {
+    process.env.CRON_SECRET = "secret123";
+    const req = new NextRequest("http://localhost/api/ingest", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ baseUrl: "https://example.com" }),
+    });
+
+    const res = await POST(req);
+    expect(res.status).toBe(401);
+    expect(crawlWebsite).not.toHaveBeenCalled();
+  });
+
+  test("should return 401 if Authorization header is invalid", async () => {
+    process.env.CRON_SECRET = "secret123";
+    const req = new NextRequest("http://localhost/api/ingest", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: "Bearer wrong-secret",
+      },
+      body: JSON.stringify({ baseUrl: "https://example.com" }),
+    });
+
+    const res = await POST(req);
+    expect(res.status).toBe(401);
+    expect(crawlWebsite).not.toHaveBeenCalled();
+  });
+
+  test("should crawl the given baseUrl when authorized", async () => {
+    process.env.CRON_SECRET = "secret123";
+    (crawlWebsite as any).mockResolvedValue(new Set(["https://example.com"]));
+
+    const req = new NextRequest("http://localhost/api/ingest", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: "Bearer secret123",
+      },
+      body: JSON.stringify({ baseUrl: "https://example.com" }),
+    });
+
+    const res = await POST(req);
+    expect(res.status).toBe(200);
+    expect(crawlWebsite).toHaveBeenCalled();
   });
 });
 
