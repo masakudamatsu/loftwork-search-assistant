@@ -61,6 +61,9 @@
     - Optimized chunking strategy (300 chars) for the 512-token limit of the multilingual-e5 model.
     - Implemented "Last crawled" date display on the frontend, backed by a new `crawl_status` database table.
     - Enhanced the date display to include localized hours and minutes with hydration safety.
+    - **API auth parity (2026-07-31)**: `POST /api/ingest` now requires the same `CRON_SECRET` bearer auth as `GET` — previously open to anyone, a real gap for a shared prototype URL (it accepted an arbitrary `baseUrl` and would crawl any site into the production DB).
+    - **Search-engine blocking, defense-in-depth (2026-07-31)**: `public/robots.txt` (`Disallow: /`) added alongside the existing `noindex, nofollow` metadata.
+    - **Self-hosted fonts (2026-07-31)**: Figtree now loaded via `next/font/google` instead of Google Fonts' CDN, eliminating an external render-blocking request; unused `Inter` import removed.
 - **`publication_date` DB schema (2026-07-05)**: Added a nullable `publication_date date` column to the `documents` table (`supabase/documents.sql`) and to the `match_documents` RPC's return signature/select list (`supabase/match_documents.sql`). Schema-only — no ingestion or query code populates/reads it yet (see "What's Left to Build" below).
 - **NNGroup-specific crawling, done (2026-07-07)**: 
     - `isNNGroupArticleUrl` and `extractNNGroupPublicationDate` (`src/lib/sites/nngroup.ts`) implement NNGroup-specific URL matching and publication-date extraction; 
@@ -88,7 +91,7 @@ See `activeContext.md`'s "New Work Remaining — Loftwork Search Assistant (curr
 1. **Loftwork publication-date extraction**: a new per-site date-extraction hook for this WordPress site's markup, with graceful `null` handling for undated page types (Careers, Company Profile, Where, People).
 2. **Cross-language RAG verification**: confirm retrieval/prompting behave correctly when relevant chunks span multiple languages for one query — not yet tested against multilingual content.
 3. **Vercel crawler stability fix**: an inherited bug (see Known Issues below), now higher-priority given a full-domain crawl is substantially larger than the old four-site scope.
-4. **Vercel deployment verification**: End-to-end verification in production — independent of crawler scope, still valid.
+4. **Vercel deployment verification**: prep work done (auth-parity fix, `robots.txt`, self-hosted fonts — see `activeContext.md`, 2026-07-31); remaining: push to GitHub, connect the Vercel project, copy env vars, trigger the first `GET /api/ingest` run, configure Vercel WAF Rate Limiting for `/api/chat` (chosen over a code-based approach — see `techContext.md`), then a final end-to-end smoke test.
 
 ## Known Issues (in the order of importance)
 - **Vercel Crawler Stability**: The browser-based crawler crashes on Vercel after processing the first page ("Target page, context or browser has been closed"). This likely stems from serverless resource limits (memory) or environment-specific Chromium instability during multi-page navigations. **Priority raised (2026-07-20)**: Loftwork Search Assistant's full-domain, multi-language crawl scope is substantially larger than the old four-site scope this issue was originally logged against, making a working production crawler more load-bearing than before.

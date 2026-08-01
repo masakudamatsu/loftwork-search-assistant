@@ -16,6 +16,7 @@
 - **Vector Database:** Supabase pgvector
 - **Deployment:** Vercel
 - **Scheduled Jobs:** Vercel Cron Jobs
+- **Rate limiting:** `/api/chat` has no in-app rate limiting. Vercel's native WAF Rate Limiting (dashboard: Firewall → Configure → New Rule; IP-keyed, fixed-window only, 1 rule/project on Hobby, up to 1,000,000 requests included) was chosen over a code-based approach (e.g. Upstash Redis + `@upstash/ratelimit`) specifically because it blocks excess requests at the edge before the function — and therefore the Hugging Face/Supabase calls it would make — runs, and needs zero application code. Configured per-project in the Vercel dashboard, not in source, so it won't be visible by reading the codebase. Decided 2026-07-31; not yet applied — see `plans/loftwork-search-assistant/prepare-vercel-deployment.md`.
 
 ## Database Schema
 - **SQL Scripts:** Custom SQL, such as function definitions, is stored in the `supabase/` directory. These scripts should be applied manually via the Supabase SQL Editor to keep the live database schema in sync with the repository.
