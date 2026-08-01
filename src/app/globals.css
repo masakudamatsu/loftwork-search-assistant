@@ -11,7 +11,10 @@
   --font-sans:
     YakuHanJP, "Hiragino Kaku Gothic Pro", "ヒラギノ角ゴ Pro W3", "メイリオ",
     Meiryo, Osaka, "ＭＳ Ｐゴシック", Arial, sans-serif;
-  --font-figtree: "Figtree", sans-serif;
+}
+
+@theme inline {
+  --font-display: var(--font-figtree600);
 }
 
 @layer basebase {
