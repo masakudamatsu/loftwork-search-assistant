@@ -15,7 +15,7 @@ Full-domain coverage of [loftwork.com](https://loftwork.com/), across all three 
 - **Cited Answers**: Every answer includes links back to the source articles (opening in new tabs) with the date of publication clearly mentioned.
 - **Recency-Aware Responses**: When sources conflict, the assistant prefers more recent articles.
 - **Smart Automated Ingestion**: Daily crawl keeps the index up-to-date. Skips unchanged pages using `Last-Modified` headers and SHA-256 content checksums to minimize costs.
-    - **Note**: Subject to memory constraints on serverless platforms; see [Known Issues](#production-deployment-with-vercel).
+    - **Note**: Currently unreliable on Vercel's serverless platform; see [Known Issues](#production-deployment-with-vercel).
 - **JavaScript Support**: Uses Playwright to crawl dynamic, JavaScript-rendered article pages.
 - **Open-Source LLMs**: Powered by Hugging Face's open-source model library.
 
@@ -81,10 +81,10 @@ You can manually trigger the ingestion process to verify your setup:
 1. Start the local server: `npm run dev`
 2. In a separate terminal, run:
 ```bash
-curl -X GET http://localhost:3000/api/ingest \
-     -H "Authorization: Bearer CRON_SECRET"
+$ set -a; source .env.local; set +a
+$ curl -s -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/ingest
 ```
-where `CRON_SECRET` is replaced with the value specified in `.env.local`.
+where `$CRON_SECRET` refers to the value specified in `.env.local`.
 
 ## 🏗️ Development Workflow
 
@@ -131,14 +131,17 @@ If you need to switch to a different embedding model, you must ensure it meets t
 ## Production Deployment with Vercel
 
 > **⚠️ Known Issue (Vercel Stability)**:
-> The crawler may occasionally crash on Vercel (Error: "Target page, context or browser has been closed") due to memory constraints on the serverless function. This is a known limitation when running Chromium on the Vercel Hobby tier.
+> The crawler may crash on Vercel (Error: "Target page, context or browser has been closed") — not yet root-caused; suspected `@sparticuz/chromium`/`playwright-core` version incompatibility rather than simple memory pressure, since it has been observed to fail on the very first page even with `CRAWL_LIMIT` set as low as `2`. Tracked in `plans/loftwork-search-assistant/fix-vercel-crawler-crash.md`.
 
 1. **Deploy to Vercel**: Connect your GitHub repository to Vercel.
 2. **Configure Environment Variables**: Add all variables from your `.env.local` to the Vercel project settings.
 3. **First Deployment & Initial Ingestion**:
-   Since the production database starts empty, you must trigger the first crawl manually:
-   - Go to the **Settings > Cron Jobs** tab in your Vercel project dashboard.
-   - Locate the `/api/ingest` job and click the **"Run"** button.
+   Since the production database starts empty, you must trigger the first crawl manually. Vercel has no dashboard button to run a cron job on demand — a cron job is just a regular API route that Vercel's infrastructure calls on a schedule, so triggering it manually means making that same request yourself:
+   ```bash
+   $ set -a; source .env.local; set +a
+   $ curl -s -H "Authorization: Bearer $CRON_SECRET" https://<your-project>.vercel.app/api/ingest
+   ```
+   assuming your local `.env.local`'s `CRON_SECRET` matches the value set in the Vercel project's environment variables (as it should, since step 2 has you copy `.env.local`'s variables into Vercel). Run this from your own terminal — avoid pasting the secret into a chat tool or committing it anywhere.
 
 ## 📄 License
 
