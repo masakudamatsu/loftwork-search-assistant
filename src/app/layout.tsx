@@ -31,7 +31,7 @@ export default function RootLayout({
           href="https://cdn.jsdelivr.net/npm/yakuhanjp@4.1.1/dist/css/yakuhanjp.css"
         />
       </head>
-      <body className="bg-[#262b42] text-white text-base sm:text-lg">
+      <body className="font-body bg-[#262b42] text-white text-base sm:text-lg">
         {children}
       </body>
     </html>

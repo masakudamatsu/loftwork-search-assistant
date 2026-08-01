@@ -34,7 +34,7 @@ const ChatInterface: FC<ChatInterfaceProps> = ({ lastCrawledAt }) => {
       {messages.length === 0 ? (
         // Welcome Screen
         <div className="flex h-full flex-col gap-8 items-center justify-center mx-2 sm:mx-16 md:mx-auto max-w-[650px]">
-          <div className="flex flex-col gap-4 font-sans mb-4 text-left text-white">
+          <div className="flex flex-col gap-4 mb-4 text-left text-white">
             <h1 className="font-display text-[10vw] sm:text-[8vw] md:text-7xl leading-none font-semibold">
               Loftwork.com <span>Search Assistant</span>
             </h1>
