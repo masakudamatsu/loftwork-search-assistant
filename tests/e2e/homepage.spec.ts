@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 
 test("homepage has correct title", async ({ page }) => {
   await page.goto("/");
-  await expect(page).toHaveTitle("Site Search Chatbot");
+  await expect(page).toHaveTitle("Loftwork.com Search Assistant");
 });
 
 test("homepage displays the LLM model", async ({ page }) => {
