@@ -94,9 +94,27 @@ Answer:
 Notice that [^2] is drawn from an article about a year-end party — a page a user researching the Kyoto branch would never think to check — yet it provides the richest description of what the branch actually does. Actively look for this kind of connection between pages that have no direct link between them.`,
   };
 
+  // Strip "reasoning" parts, and provider metadata (e.g. itemId) from every other
+  // part, before conversion. Reasoning models (e.g. gpt-oss-20b) attach a
+  // provider-issued itemId to both a "reasoning" part AND the "text" part alongside
+  // it. Resending either in a later, independent (stateless) request makes
+  // @ai-sdk/openai emit an unresolvable `item_reference` to that id, which Hugging
+  // Face's endpoint rejects with a 400 — deterministically breaking every
+  // second-and-later turn of a conversation. The model doesn't need its own past
+  // reasoning replayed, or a provider-side item reference resolved, only its past
+  // final answers, so both are safe to drop.
+  const sanitizedMessages = messages.map((message: any) => ({
+    ...message,
+    parts: Array.isArray(message.parts)
+      ? message.parts
+          .filter((part: any) => part.type !== "reasoning")
+          .map(({ providerMetadata, ...rest }: any) => rest)
+      : message.parts,
+  }));
+
   // Convert the UIMessage[] to ModelMessage[]
   // The messages that are sent from the frontend by the useChat hook are in the UIMessage format, which is designed for rendering in the UI. The backend streamText function, however, needs the messages in a different format, ModelMessage, which is designed to be sent to the LLM API.
-  const modelMessages = await convertToModelMessages(messages);
+  const modelMessages = await convertToModelMessages(sanitizedMessages);
 
   const modelName = process.env.NEXT_PUBLIC_CHAT_MODEL || "openai/gpt-oss-20b";
 
@@ -104,13 +122,16 @@ Notice that [^2] is drawn from an article about a year-end party — a page a us
     model: hf(modelName),
     messages: [systemMessage, ...modelMessages],
 
-    // // debugging callbacks
-    // onFinish: async (result) => {
-    //   console.log("Stream finished. Result:", result);
-    // },
-    // onError: async (error) => {
-    //   console.error("Stream error:", error);
-    // },
+    onError: ({ error }) => {
+      // Previously left commented out, meaning a failed chat completion left no
+      // server-side trace at all. Logging at least name/message/statusCode is what
+      // made the "reasoning item_reference" root cause diagnosable in the first
+      // place (the client only ever shows a generic, cause-blind error message).
+      const e = error as { name?: string; message?: string; statusCode?: number };
+      console.error(
+        `Chat stream error: ${e?.name ?? "Unknown"} (status ${e?.statusCode ?? "n/a"}): ${e?.message}`,
+      );
+    },
   });
 
   return result.toUIMessageStreamResponse(); // `toUIMessageStreamResponse()` sends the full, structured `UIMessage` stream protocol that the `useChat` hook is designed to consume.

@@ -1,5 +1,5 @@
 import { describe, test, expect, vi, beforeEach } from "vitest";
-import { streamText } from "ai";
+import { streamText, convertToModelMessages } from "ai";
 
 // Use vi.hoisted to ensure the mock is available before the module is imported
 const { mockCreateOpenAI } = vi.hoisted(() => ({
@@ -100,5 +100,102 @@ describe("Chat API Route", () => {
     expect(systemMessage.content).toMatch(/footnote/i);
     // Teaches that a source cited again later must reuse its original number
     expect(systemMessage.content).toMatch(/reuse|same number|already cited/i);
+  });
+
+  test("should strip reasoning parts from prior turns before converting messages for the model", async () => {
+    const { POST } = await import("@/app/api/chat/route");
+
+    // A realistic second-turn payload: the prior assistant turn (from a
+    // reasoning model like gpt-oss-20b) carries a "reasoning" part alongside
+    // its "text" part, exactly as `useChat` stores it after streaming.
+    const messages = [
+      {
+        id: "u1",
+        role: "user",
+        parts: [{ type: "text", text: "京都オフィスについて教えてください" }],
+      },
+      {
+        id: "a1",
+        role: "assistant",
+        parts: [
+          {
+            type: "reasoning",
+            text: "internal reasoning trace",
+            providerMetadata: { openai: { itemId: "rs_123" } },
+          },
+          { type: "text", text: "京都オフィスは..." },
+        ],
+      },
+      {
+        id: "u2",
+        role: "user",
+        parts: [{ type: "text", text: "メンバーは誰ですか？" }],
+      },
+    ];
+
+    const req = new Request("http://localhost/api/chat", {
+      method: "POST",
+      body: JSON.stringify({ messages }),
+    });
+
+    await POST(req);
+
+    const sentMessages = vi.mocked(convertToModelMessages).mock.calls[0][0] as any[];
+    const assistantMessage = sentMessages.find((m) => m.id === "a1");
+
+    expect(assistantMessage.parts).not.toContainEqual(
+      expect.objectContaining({ type: "reasoning" }),
+    );
+    expect(assistantMessage.parts).toContainEqual(
+      expect.objectContaining({ type: "text", text: "京都オフィスは..." }),
+    );
+  });
+
+  test("should strip provider metadata (itemId) from a prior turn's text part before converting messages for the model", async () => {
+    const { POST } = await import("@/app/api/chat/route");
+
+    // A real assistant turn's "text" part also carries a providerMetadata.openai.itemId
+    // (confirmed against the live Hugging Face stream). @ai-sdk/openai's converter
+    // turns a text part with an itemId into the same kind of unresolvable
+    // `item_reference` as a reasoning part, so this metadata must be stripped too —
+    // not just the "reasoning" part type.
+    const messages = [
+      {
+        id: "u1",
+        role: "user",
+        parts: [{ type: "text", text: "京都オフィスについて教えてください" }],
+      },
+      {
+        id: "a1",
+        role: "assistant",
+        parts: [
+          {
+            type: "text",
+            text: "京都オフィスは...",
+            providerMetadata: { openai: { itemId: "msg_123" } },
+          },
+        ],
+      },
+      {
+        id: "u2",
+        role: "user",
+        parts: [{ type: "text", text: "メンバーは誰ですか？" }],
+      },
+    ];
+
+    const req = new Request("http://localhost/api/chat", {
+      method: "POST",
+      body: JSON.stringify({ messages }),
+    });
+
+    await POST(req);
+
+    const sentMessages = vi.mocked(convertToModelMessages).mock.calls[0][0] as any[];
+    const assistantMessage = sentMessages.find((m) => m.id === "a1");
+
+    expect(assistantMessage.parts).toContainEqual({
+      type: "text",
+      text: "京都オフィスは...",
+    });
   });
 });

@@ -38,6 +38,7 @@ The application will be a monolithic Next.js application, containing both the fr
 
 ## Query and Response Flow
 1.  **User Input:** The user sends a question through the Next.js frontend.
+1a. **Message sanitization for the model call:** before the full chat history is converted for the LLM (`convertToModelMessages`), `src/app/api/chat/route.ts` strips every message's `reasoning` parts and any `providerMetadata` on remaining parts. This is required, not cosmetic: a reasoning model's prior-turn `reasoning`/`text` parts carry a provider-issued `itemId`, and resending that itemId in a later, independent request (this app's design sends the entire history every turn, with no `previous_response_id`/stateful conversation chaining) makes `@ai-sdk/openai` emit an unresolvable `item_reference` that Hugging Face's endpoint rejects — see `techContext.md`'s gotcha entry for the exact mechanism. The model doesn't need its own past reasoning replayed, only its past final answers.
 2.  **Embedding:** The backend creates an embedding of the user's question using the Hugging Face Inference API.
 3.  **Vector Search:** The backend queries the Supabase pgvector database (using 1024-dimension vectors) to find the most relevant text chunks.
     - **Parameters:** It uses a `match_threshold` of 0.5 and retrieves the top 10 matches to ensure diversity and inclusion of specific but lower-ranked documents (e.g. lists of names).
