@@ -6,12 +6,14 @@ interface ChatInputProps {
   onSendMessage: (message: { text: string }) => void;
   isLoading: boolean;
   stop: () => void;
+  placeholder: string;
 }
 
 const ChatInput = memo(function ChatInput({
   onSendMessage,
   isLoading,
   stop,
+  placeholder,
 }: ChatInputProps) {
   const [inputValue, setInputValue] = useState("");
 
@@ -33,7 +35,7 @@ const ChatInput = memo(function ChatInput({
         type="text"
         value={inputValue}
         onChange={(e) => setInputValue(e.target.value)}
-        placeholder="キーワードでも文章でも"
+        placeholder={placeholder}
         disabled={isLoading}
         className="w-full rounded-xl border-2 border-gray-600 bg-[rgba(0,0,0,0.2)] p-4 pr-16 text-white placeholder-gray-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-40"
       />

@@ -49,6 +49,7 @@ const ChatInterface: FC<ChatInterfaceProps> = ({ lastCrawledAt }) => {
               onSendMessage={handleSendMessage}
               isLoading={isLoading}
               stop={stop}
+              placeholder="キーワードでも文章でも"
             />
           </div>
           <h2 className="font-display text-1xl font-semibold text-white w-full text-left">
@@ -98,6 +99,7 @@ const ChatInterface: FC<ChatInterfaceProps> = ({ lastCrawledAt }) => {
               onSendMessage={handleSendMessage}
               isLoading={isLoading}
               stop={stop}
+              placeholder="続けて質問する..."
             />
           </div>
         </>
